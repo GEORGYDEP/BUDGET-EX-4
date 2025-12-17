@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enquête Budget : Famille Leclair</title>
+    
+    <!-- Chargement des outils (React, Tailwind, Babel) depuis internet -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* Styles personnalisés pour la barre de défilement */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background-color: #94a3b8; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <!-- Le Code de l'Application (écrit en JSX et compilé par Babel) -->
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICONS (SVG Directs pour éviter les dépendances complexes) ---
+        const Icon = ({ path, size = 24, className = "", color = "currentColor" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            Search: <path d="m21 21-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/>,
+            CheckCircle2: <><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></>,
+            Circle: <circle cx="12" cy="12" r="10"/>,
+            Trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
+            Calculator: <><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></>,
+            Calendar: <><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></>,
+            Info: <><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></>,
+            Check: <path d="M20 6 9 17l-5-5"/>,
+            CreditCard: <><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></>,
+            Receipt: <><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17V7"/></>,
+            AlertCircle: <><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></>,
+            ArrowRight: <><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></>,
+            Frown: <><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></>,
+            Smile: <><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></>,
+            XCircle: <><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></>
+        };
+
+        const LucideIcon = ({ name, size, className }) => (
+            <Icon path={Icons[name]} size={size} className={className} />
+        );
+
+        // --- CONSTANTS ---
+        const STEPS = [
+            { id: 0, title: "Briefing", description: "La Situation" },
+            { id: 1, title: "Revenus", description: "Calcul des Entrées" },
+            { id: 2, title: "Dépenses", description: "Analyse des Sorties" },
+            { id: 3, title: "Bilan", description: "L'Heure de Vérité" },
+            { id: 4, title: "Conseils", description: "Plan d'Action" },
+        ];
+
+        const FEB_DAYS = Array.from({ length: 28 }, (_, i) => {
+            const date = i + 1;
+            const dayIndex = (3 + date) % 7; 
+            const isWeekend = dayIndex === 0 || dayIndex === 6;
+            const isHoliday = date >= 19 && date <= 25;
+            const dayNames = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+            return { date, dayOfWeek: dayNames[dayIndex], isHoliday, isWeekend };
+        });
+
+        const INCOME_ITEMS = [
+            { id: 'salary_mr', label: 'Salaire M. Leclair', expectedValue: 1352, type: 'income', hint: 'Montant fixe mensuel' },
+            { id: 'alloc', label: 'Allocations Familiales', expectedValue: 224, type: 'income', hint: 'Pour deux enfants' },
+            { id: 'salary_mme', label: 'Salaire Mme. Leclair', expectedValue: 450, type: 'income', isCalculated: true, hint: 'Dépend des jours travaillés !' },
+        ];
+
+        const EXPENSE_ITEMS = [
+            { id: 'loyer', label: 'Loyer', expectedValue: 595, type: 'expense' },
+            { id: 'elec', label: 'Électricité', expectedValue: 35, type: 'expense' },
+            { id: 'eau', label: 'Eau', expectedValue: 24, type: 'expense' },
+            { id: 'mazout', label: 'Chauffage (Mazout)', expectedValue: 55, type: 'expense' },
+            { id: 'ass_auto', label: 'Assurance Auto', expectedValue: 35, type: 'expense' },
+            { id: 'essence', label: 'Essence', expectedValue: 79, type: 'expense' },
+            { id: 'train', label: 'Train (mensuel)', expectedValue: 30, type: 'expense', hint: '360€ par an' },
+            { id: 'medecin', label: 'Médecin', expectedValue: 56.50, type: 'expense', hint: '2 visites à 28,25€' },
+            { id: 'pharma', label: 'Pharmacie', expectedValue: 73, type: 'expense' },
+            { id: 'gsm', label: 'Téléphones (GSM)', expectedValue: 130, type: 'expense', hint: '2 abonnements à 65€' },
+            { id: 'alim', label: 'Alimentation/Boucherie', expectedValue: 247, type: 'expense', hint: 'GB (96) + Aldi (95) + Boucherie (56)' },
+            { id: 'meuble', label: 'Meubles (IKEA)', expectedValue: 204, type: 'expense' },
+            { id: 'clothes', label: 'Vêtements (C&A)', expectedValue: 280, type: 'expense' },
+            { id: 'garderie', label: 'Garderie', expectedValue: 260, type: 'expense' },
+        ];
+
+        // --- COMPONENTS ---
+
+        // 1. ProgressBar
+        const ProgressBar = ({ currentStep, completedSteps }) => {
+            return (
+                <div className="w-full bg-white border-b border-slate-200 p-4 sticky top-0 z-10 shadow-sm">
+                    <div className="max-w-5xl mx-auto flex justify-between items-center relative">
+                        <div className="absolute left-0 top-1/2 w-full h-1 bg-slate-100 -z-0 rounded"></div>
+                        {STEPS.map((step, idx) => {
+                            const isCompleted = completedSteps.includes(step.id);
+                            const isCurrent = currentStep === step.id;
+                            return (
+                                <div key={step.id} className="flex flex-col items-center gap-2 z-10 bg-white px-2">
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
+                                        isCompleted ? 'bg-green-500 text-white' : 
+                                        isCurrent ? 'bg-blue-600 text-white scale-110 shadow-lg ring-4 ring-blue-100' : 
+                                        'bg-slate-200 text-slate-400'
+                                    }`}>
+                                        {step.id === 4 ? <LucideIcon name="Trophy" size={16} /> : isCompleted ? <LucideIcon name="CheckCircle2" size={16} /> : <span className="text-xs font-bold">{idx + 1}</span>}
+                                    </div>
+                                    <span className={`text-xs font-medium hidden sm:block ${isCurrent ? 'text-blue-700' : 'text-slate-500'}`}>
+                                        {step.title}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Intro
+        const Intro = ({ onStart }) => (
+            <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center max-w-2xl mx-auto">
+                <div className="bg-blue-100 p-6 rounded-full mb-6">
+                    <LucideIcon name="Search" size={48} className="text-blue-600" />
+                </div>
+                <h1 className="text-4xl font-extrabold text-slate-900 mb-4">Mission : Budget Leclair</h1>
+                <p className="text-lg text-slate-600 mb-8 leading-relaxed">
+                    La famille Leclair a besoin de ton aide ! Le mois de février a été difficile et leur compte en banque est dans le rouge.<br/><br/>
+                    <strong>Ta mission :</strong><br/>1. Calculer leurs revenus exacts.<br/>2. Éplucher leurs dépenses.<br/>3. Trouver pourquoi leur budget n'est pas équilibré.
+                </p>
+                <button onClick={onStart} className="bg-blue-600 hover:bg-blue-700 text-white text-xl font-bold py-4 px-10 rounded-full shadow-xl transition-transform hover:scale-105">
+                    Commencer l'enquête
+                </button>
+            </div>
+        );
+
+        // 3. IncomeStep
+        const IncomeStep = ({ gameState, onUpdate, onNext }) => {
+            const [showCalendar, setShowCalendar] = useState(false);
+            const [localInputs, setLocalInputs] = useState(gameState.inputs);
+            const [selectedDays, setSelectedDays] = useState(gameState.calendarSelectedDays || []);
+            const [feedback, setFeedback] = useState(null);
+
+            const toggleDay = (dayDate, isWorkable) => {
+                if (!isWorkable) return;
+                setSelectedDays(prev => {
+                    const newSelection = prev.includes(dayDate) ? prev.filter(d => d !== dayDate) : [...prev, dayDate];
+                    const salary = newSelection.length * 4 * 7.5;
+                    setLocalInputs(curr => ({ ...curr, salary_mme: salary }));
+                    return newSelection;
+                });
+            };
+
+            const handleInputChange = (id, val) => {
+                setLocalInputs(prev => ({ ...prev, [id]: parseFloat(val) || 0 }));
+            };
+
+            const validateAndProceed = () => {
+                const mmeSalary = localInputs['salary_mme'];
+                const mrSalary = localInputs['salary_mr'];
+                const alloc = localInputs['alloc'];
+                if (mmeSalary === 450 && mrSalary === 1352 && alloc === 224) {
+                    onUpdate({ inputs: localInputs, calendarSelectedDays: selectedDays, completedSteps: [...gameState.completedSteps, 1] });
+                    onNext();
+                } else {
+                    let errorMsg = "Oups ! Il y a des erreurs. ";
+                    if (mmeSalary !== 450) errorMsg += "Vérifie le calendrier de Mme Leclair (jours ouvrables hors congés). ";
+                    if (mrSalary !== 1352) errorMsg += "Le salaire de M. Leclair est incorrect. ";
+                    setFeedback(errorMsg);
+                }
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto p-6">
+                    <h2 className="text-2xl font-bold text-slate-800 mb-4 flex items-center gap-2"><LucideIcon name="Calculator" className="text-blue-600" />Étape 1 : Les Revenus</h2>
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-slate-700 shadow-sm">
+                        <h3 className="font-bold text-blue-800 mb-2 flex items-center gap-2"><LucideIcon name="Info" size={18} /> Données de l'enquête :</h3>
+                        <ul className="list-disc list-inside space-y-2 ml-1">
+                            <li>Salaire fixe de <strong>M. Leclair</strong> : <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-blue-200 text-blue-600">1352 €</span>.</li>
+                            <li><strong>Allocations Familiales</strong> : <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-blue-200 text-blue-600">224 €</span>.</li>
+                            <li>Pour <strong>Mme Leclair</strong> : <span className="font-bold">7,50 € / heure</span> selon le calendrier.</li>
+                        </ul>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-6 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                            {INCOME_ITEMS.map(item => (
+                                <div key={item.id} className="relative">
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">{item.label}</label>
+                                    <div className="flex items-center">
+                                        <input type="number" value={localInputs[item.id] || ''} onChange={(e) => handleInputChange(item.id, e.target.value)} disabled={item.isCalculated} className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-colors ${item.isCalculated ? 'bg-slate-50 text-slate-500' : 'border-slate-300'}`} placeholder="0.00" />
+                                        <span className="ml-2 font-bold text-slate-400">€</span>
+                                    </div>
+                                    {item.isCalculated && (
+                                        <button onClick={() => setShowCalendar(!showCalendar)} className="mt-2 text-sm text-blue-600 font-medium hover:text-blue-800 flex items-center gap-1">
+                                            <LucideIcon name="Calendar" size={14} />{showCalendar ? "Masquer le calendrier" : "Ouvrir le calendrier pour calculer"}
+                                        </button>
+                                    )}
+                                    {item.hint && <p className="text-xs text-slate-500 mt-1 flex items-center gap-1"><LucideIcon name="Info" size={10} /> {item.hint}</p>}
+                                </div>
+                            ))}
+                            {feedback && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-200">{feedback}</div>}
+                            <button onClick={validateAndProceed} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-colors flex justify-center items-center gap-2">
+                                Valider les Revenus <LucideIcon name="Check" size={18} />
+                            </button>
+                        </div>
+                        <div className={`transition-all duration-500 ${showCalendar ? 'opacity-100 translate-x-0' : 'opacity-50 md:opacity-100'}`}>
+                            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-full">
+                                <h3 className="font-bold text-lg mb-2 text-slate-800">Calendrier de Février</h3>
+                                <p className="text-sm text-slate-600 mb-4">Mme Leclair travaille <strong>4h/jour</strong> (Lundi-Vendredi), sauf fériés et congés (semaine 19-25).<br/><span className="text-blue-600 font-medium">Clique sur les jours travaillés !</span></p>
+                                <div className="grid grid-cols-7 gap-2 mb-4">
+                                    {['L','M','M','J','V','S','D'].map((d, i) => <div key={i} className="text-center text-xs font-bold text-slate-400">{d}</div>)}
+                                    {FEB_DAYS.map((day, index) => {
+                                        const isWorkable = !day.isWeekend && !day.isHoliday;
+                                        const isSelected = selectedDays.includes(day.date);
+                                        const gridPlacement = index === 0 ? "col-start-4" : "";
+                                        let classes = `aspect-square rounded-lg border flex items-center justify-center font-bold text-sm transition-all relative ${gridPlacement} `;
+                                        if (day.isHoliday) classes += "bg-orange-100 text-orange-400 border-orange-200 cursor-default";
+                                        else if (day.isWeekend) classes += "bg-slate-100 text-slate-400 border-slate-200 cursor-default";
+                                        else {
+                                            classes += "cursor-pointer hover:border-blue-400 ";
+                                            classes += isSelected ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200";
+                                        }
+                                        return (
+                                            <button key={day.date} onClick={() => toggleDay(day.date, isWorkable)} className={classes} disabled={!isWorkable}>
+                                                {day.date}
+                                                {day.isHoliday && <span className="absolute -bottom-1 text-[8px] uppercase font-bold tracking-tighter">Congé</span>}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <div className="bg-slate-50 p-4 rounded-lg">
+                                    <div className="flex justify-between text-sm mb-1"><span>Jours travaillés :</span><span className="font-bold">{selectedDays.length}</span></div>
+                                    <div className="flex justify-between text-sm mb-1"><span>Heures totales (x4) :</span><span className="font-bold">{selectedDays.length * 4} h</span></div>
+                                    <div className="border-t border-slate-200 mt-2 pt-2 flex justify-between font-bold text-blue-700"><span>Salaire estimé :</span><span>{(selectedDays.length * 4 * 7.5).toFixed(2)} €</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. ExpensesStep
+        const ExpensesStep = ({ gameState, onUpdate, onNext }) => {
+            const [localInputs, setLocalInputs] = useState(gameState.inputs);
+            const [feedback, setFeedback] = useState(null);
+            const handleInputChange = (id, val) => setLocalInputs(prev => ({ ...prev, [id]: parseFloat(val) || 0 }));
+            const validate = () => {
+                const errors = EXPENSE_ITEMS.filter(item => Math.abs((localInputs[item.id] || 0) - item.expectedValue) > 0.5);
+                if (errors.length === 0) {
+                    onUpdate({ inputs: localInputs, completedSteps: [...gameState.completedSteps, 2] });
+                    onNext();
+                } else {
+                    setFeedback(`Il y a ${errors.length} erreur(s). Vérifie les montants (Attention au train annuel et aux médecins).`);
+                }
+            };
+
+            return (
+                <div className="max-w-6xl mx-auto p-4 md:p-6">
+                    <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><LucideIcon name="Receipt" className="text-red-600" />Étape 2 : Les Dépenses</h2>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-300 overflow-hidden">
+                                <div className="bg-slate-800 text-white p-4 flex justify-between items-center">
+                                    <div className="flex items-center gap-2"><div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center font-bold">A</div><span className="font-mono tracking-wider">BANQUE ARXIA</span></div>
+                                    <span className="text-sm text-slate-400">IBAN BE30 ... 1811</span>
+                                </div>
+                                <div className="p-4 bg-slate-50 text-xs font-mono space-y-2">
+                                    <div className="grid grid-cols-12 text-slate-500 pb-2 border-b border-slate-200"><div className="col-span-2">DATE</div><div className="col-span-7">TRANSACTION</div><div className="col-span-3 text-right">MONTANT</div></div>
+                                    <div className="grid grid-cols-12 font-bold text-slate-700"><div className="col-span-2">02.02</div><div className="col-span-7">ANCIEN SOLDE</div><div className="col-span-3 text-right text-green-600">+532,00</div></div>
+                                    {[
+                                        { date: '04.02', label: 'GB - CARREFOUR (ALIMENTATION)', amount: '-96,00' },
+                                        { date: '04.02', label: 'IKÉA - AMEUBLEMENT', amount: '-204,00' },
+                                        { date: '16.02', label: 'ALDI (ALIMENTATION)', amount: '-95,00' },
+                                        { date: '23.02', label: 'C&A (VÊTEMENTS)', amount: '-280,00' },
+                                        { date: '25.02', label: 'BOUCHERIE', amount: '-56,00' },
+                                    ].map((tx, i) => (
+                                        <div key={i} className="grid grid-cols-12 py-1 border-b border-slate-100 last:border-0"><div className="col-span-2 text-slate-500">{tx.date}</div><div className="col-span-7">{tx.label}</div><div className="col-span-3 text-right text-red-500">{tx.amount}</div></div>
+                                    ))}
+                                    <div className="grid grid-cols-12 font-bold text-slate-700 pt-2"><div className="col-span-2">28.02</div><div className="col-span-7">NOUVEAU SOLDE</div><div className="col-span-3 text-right text-red-600">-199,00</div></div>
+                                </div>
+                            </div>
+                            <div className="bg-yellow-50 border border-yellow-200 p-5 rounded-xl text-sm text-yellow-900">
+                                <h4 className="font-bold flex items-center gap-2 mb-2"><LucideIcon name="AlertCircle" size={16}/> Notes importantes</h4>
+                                <ul className="list-disc pl-5 space-y-1">
+                                    <li>Loyer : 595 € | Élec : 35 € | Eau : 24 € | Mazout : 55 €</li>
+                                    <li>Assurance Auto : 35 € | Essence : 79 €</li>
+                                    <li>Abonnement Train (M. Leclair) : <strong>360 € / an</strong></li>
+                                    <li>Médecin : Venu <strong>2 fois</strong> (28,25 € la visite) | Pharmacie : 73 €</li>
+                                    <li>GSM : 2 abonnements à 65 € chacun | Garderie : 260 €</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 rounded-xl shadow-lg border border-slate-200">
+                            <h3 className="font-bold text-slate-700 mb-4">Remplis le tableau des dépenses</h3>
+                            <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
+                                {EXPENSE_ITEMS.map(item => (
+                                    <div key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded bg-slate-50 hover:bg-slate-100 transition-colors">
+                                        <div className="flex-1"><label className="text-sm font-bold text-slate-700">{item.label}</label>{item.hint && <div className="text-xs text-slate-500 italic">{item.hint}</div>}</div>
+                                        <div className="flex items-center gap-2"><input type="number" placeholder="0" value={localInputs[item.id] || ''} onChange={(e) => handleInputChange(item.id, e.target.value)} className="w-28 p-2 text-right border border-slate-300 rounded focus:ring-2 focus:ring-red-500 outline-none" /><span className="text-slate-400 font-medium w-4">€</span></div>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="mt-6 pt-4 border-t border-slate-200">
+                                {feedback && <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-200 animate-pulse">{feedback}</div>}
+                                <button onClick={validate} className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-6 rounded-lg transition-colors flex justify-center items-center gap-2">Vérifier les dépenses <LucideIcon name="ArrowRight" size={18} /></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 5. BalanceSheet
+        const BalanceSheet = ({ gameState, onNext }) => {
+            const totalIncome = INCOME_ITEMS.reduce((sum, item) => sum + (gameState.inputs[item.id] || 0), 0);
+            const totalExpenses = EXPENSE_ITEMS.reduce((sum, item) => sum + (gameState.inputs[item.id] || 0), 0);
+            const balance = totalIncome - totalExpenses;
+            const isDeficit = balance < 0;
+
+            return (
+                <div className="max-w-3xl mx-auto p-6">
+                    <h2 className="text-3xl font-bold text-center text-slate-800 mb-8">Le Bilan du Mois</h2>
+                    <div className="grid grid-cols-2 gap-4 mb-8">
+                        <div className="bg-green-50 p-6 rounded-2xl border border-green-200 text-center"><h3 className="text-green-800 font-bold uppercase tracking-wide text-sm mb-2">Total Entrées</h3><p className="text-4xl font-extrabold text-green-600">{totalIncome.toFixed(2)} €</p></div>
+                        <div className="bg-red-50 p-6 rounded-2xl border border-red-200 text-center"><h3 className="text-red-800 font-bold uppercase tracking-wide text-sm mb-2">Total Sorties</h3><p className="text-4xl font-extrabold text-red-600">{totalExpenses.toFixed(2)} €</p></div>
+                    </div>
+                    <div className={`p-8 rounded-3xl shadow-lg text-center mb-8 transform transition-all ${isDeficit ? 'bg-slate-800 text-white' : 'bg-blue-600 text-white'}`}>
+                        <h3 className="text-lg opacity-80 mb-2">Résultat Final</h3>
+                        <div className="text-6xl font-black mb-4 flex items-center justify-center gap-4">{isDeficit ? <LucideIcon name="Frown" size={64} /> : <LucideIcon name="Smile" size={64} />}{balance.toFixed(2)} €</div>
+                        <p className="text-xl font-medium">{isDeficit ? "Attention ! Le budget est en déficit." : "Bravo ! Le budget est à l'équilibre."}</p>
+                    </div>
+                    <div className="flex justify-center"><button onClick={onNext} className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-transform hover:scale-105 flex items-center gap-2">Analyser et Conseiller <LucideIcon name="ArrowRight" /></button></div>
+                </div>
+            );
+        };
+
+        // 6. QuizStep
+        const QuizStep = ({ onRestart }) => {
+            const [answers, setAnswers] = useState({});
+            const [submitted, setSubmitted] = useState(false);
+            const questions = [
+                { id: 1, text: "Quelle mise en garde ferais-tu à la famille concernant leur extrait de compte ?", options: [{ id: 0, text: "Tout va bien, ils ont de l'argent." }, { id: 1, text: "Attention au solde négatif (-199€) et aux achats non essentiels." }, { id: 2, text: "Ils devraient changer de banque." }], correct: 1 },
+                { id: 2, text: "Le budget est-il équilibré ?", options: [{ id: 0, text: "Oui, car ils ont deux salaires." }, { id: 1, text: "Non, les dépenses dépassent les revenus de 77,50 €." }, { id: 2, text: "Oui, il reste 77,50 € à la fin du mois." }], correct: 1 },
+                { id: 3, text: "Quel conseil principal donnerais-tu ?", options: [{ id: 0, text: "Arrêter de manger." }, { id: 1, text: "Réduire les achats non essentiels et revoir les forfaits téléphone." }, { id: 2, text: "Demander une augmentation immédiatement." }], correct: 1 }
+            ];
+
+            const handleSelect = (qId, optId) => { if (!submitted) setAnswers(prev => ({ ...prev, [qId]: optId })); };
+            const handleSubmit = () => {
+                setSubmitted(true);
+                const allCorrect = questions.every(q => answers[q.id] === q.correct);
+                if (allCorrect && window.confetti) window.confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            };
+            const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.correct ? 1 : 0), 0);
+
+            return (
+                <div className="max-w-2xl mx-auto p-6">
+                    <h2 className="text-2xl font-bold text-slate-800 mb-6 text-center">Plan d'Action Final</h2>
+                    <div className="space-y-6">
+                        {questions.map((q) => {
+                            const userAnswer = answers[q.id];
+                            return (
+                                <div key={q.id} className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                                    <h3 className="font-bold text-lg mb-4 text-slate-800">{q.text}</h3>
+                                    <div className="space-y-2">
+                                        {q.options.map((opt) => {
+                                            let btnClass = "w-full text-left p-3 rounded-lg border transition-all ";
+                                            if (submitted) {
+                                                if (opt.id === q.correct) btnClass += "bg-green-100 border-green-500 text-green-800 font-bold";
+                                                else if (opt.id === userAnswer) btnClass += "bg-red-100 border-red-500 text-red-800";
+                                                else btnClass += "bg-slate-50 border-slate-200 opacity-50";
+                                            } else {
+                                                if (userAnswer === opt.id) btnClass += "bg-blue-50 border-blue-500 text-blue-800";
+                                                else btnClass += "hover:bg-slate-50 border-slate-200";
+                                            }
+                                            return (
+                                                <button key={opt.id} onClick={() => handleSelect(q.id, opt.id)} className={btnClass}>
+                                                    <div className="flex justify-between items-center">{opt.text}{submitted && opt.id === q.correct && <LucideIcon name="CheckCircle2" className="text-green-600"/>}{submitted && opt.id === userAnswer && opt.id !== q.correct && <LucideIcon name="XCircle" className="text-red-600"/>}</div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    {!submitted ? (
+                        <button onClick={handleSubmit} disabled={Object.keys(answers).length < questions.length} className="mt-8 w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold py-4 rounded-xl shadow-lg transition-colors">Valider mes Conseils</button>
+                    ) : (
+                        <div className="mt-8 text-center animate-fade-in">
+                            <p className="text-xl font-bold mb-4">Score : {score} / {questions.length}</p>
+                            <button onClick={onRestart} className="px-6 py-2 border-2 border-slate-300 rounded-full hover:bg-slate-100 font-medium text-slate-600">Recommencer l'exercice</button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- MAIN APP ---
+        function App() {
+            const [gameState, setGameState] = useState({ currentStep: 0, score: 0, inputs: {}, calendarSelectedDays: [], completedSteps: [] });
+            const updateGameState = (updates) => setGameState(prev => ({ ...prev, ...updates }));
+            const nextStep = () => setGameState(prev => ({ ...prev, currentStep: prev.currentStep + 1 }));
+            const restart = () => setGameState({ currentStep: 0, score: 0, inputs: {}, calendarSelectedDays: [], completedSteps: [] });
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans text-slate-900 pb-20">
+                    {gameState.currentStep > 0 && <ProgressBar currentStep={gameState.currentStep} completedSteps={gameState.completedSteps} />}
+                    <main className="container mx-auto mt-6 animate-fade-in">
+                        {gameState.currentStep === 0 && <Intro onStart={nextStep} />}
+                        {gameState.currentStep === 1 && <IncomeStep gameState={gameState} onUpdate={updateGameState} onNext={nextStep} />}
+                        {gameState.currentStep === 2 && <ExpensesStep gameState={gameState} onUpdate={updateGameState} onNext={nextStep} />}
+                        {gameState.currentStep === 3 && <BalanceSheet gameState={gameState} onNext={nextStep} />}
+                        {gameState.currentStep === 4 && <QuizStep onRestart={restart} />}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
